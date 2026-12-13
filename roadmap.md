@@ -7,3 +7,4 @@
 - [x] Enlarge dashboard readings and supporting text for viewing from 4–5 metres away.
 - [x] Add working stopwatch and countdown timer controls to the dashboard.
 - [x] Verify time-tool behavior and desktop/mobile layouts.
+- [ ] Detect the visitor's location and align the clock, prayer schedule, and location-aware date calculations with its time zone, including daylight-saving changes.

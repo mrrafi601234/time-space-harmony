@@ -3,6 +3,7 @@ import { Droplets, Moon, Wind } from "lucide-react";
 import type { ReactNode } from "react";
 import { useClock } from "@/hooks/useClock";
 import { useSettings, useTasks, ymd } from "@/lib/store";
+import { formatDateInTimeZone, formatTimeInTimeZone, getZonedParts } from "@/lib/timezone";
 import { fetchPrayerTimes, getPrayerGap, getPrayerWindow, type PrayerName, PRAYERS, to12h, toDate } from "@/services/prayerService";
 import { fetchWeather, weatherInfo } from "@/services/weatherService";
 
@@ -25,19 +26,21 @@ const Err = ({ msg, retry }: { msg: string; retry: () => void }) => (
 
 export function ClockWidget() {
   const now = useClock();
+  const [settings] = useSettings();
   const sec = now?.getSeconds() ?? 0;
+  const zoned = now ? getZonedParts(now, settings.timeZone) : null;
   return (
     <Card className="clock-widget flex flex-col justify-between">
-      <p className="text-sm text-muted-foreground">{now?.toLocaleDateString(undefined, { weekday: "long" }) ?? " "}</p>
+      <p className="text-sm text-muted-foreground">{now ? formatDateInTimeZone(now, settings.timeZone, { weekday: "long" }) : " "}</p>
       <p className="my-3 font-mono text-5xl font-bold tabular-nums text-gradient sm:text-6xl">
-        {now ? now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: true }).replace(/\s?[AP]M/i, "") : "--:--"}
+        {now ? formatTimeInTimeZone(now, settings.timeZone, { hour: "2-digit", minute: "2-digit", hour12: true }).replace(/\s?[AP]M/i, "") : "--:--"}
         <span className="ml-2 text-2xl text-muted-foreground">{now ? String(sec).padStart(2, "0") : "--"}</span>
-        <span className="ml-2 text-lg text-muted-foreground">{now && (now.getHours() >= 12 ? "PM" : "AM")}</span>
+        <span className="ml-2 text-lg text-muted-foreground">{zoned && (zoned.hour >= 12 ? "PM" : "AM")}</span>
       </p>
       <div className="h-1.5 overflow-hidden rounded-full bg-muted">
         <div className="h-full bg-gradient-accent transition-all duration-1000 ease-linear" style={{ width: `${(sec / 59) * 100}%` }} />
       </div>
-      <p className="mt-3 text-sm">{now?.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}</p>
+      <p className="mt-3 text-sm">{now ? formatDateInTimeZone(now, settings.timeZone, { month: "long", day: "numeric", year: "numeric" }) : " "}</p>
     </Card>
   );
 }
@@ -88,10 +91,10 @@ export function ForecastWidget() {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
             {q.data.daily.time.map((t, i) => {
               const { Icon, label } = weatherInfo(q.data.daily.weather_code[i] ?? 0);
-              const d = new Date(t + "T12:00");
+              const d = new Date(`${t}T12:00:00Z`);
               return (
                 <div key={t} title={label} className="flex min-w-0 flex-col items-center gap-2 rounded-lg border border-border bg-muted/40 px-2 py-3">
-                  <span className="text-xs text-muted-foreground">{i === 0 ? "Today" : d.toLocaleDateString(undefined, { weekday: "short" })}</span>
+                  <span className="text-xs text-muted-foreground">{i === 0 ? "Today" : d.toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" })}</span>
                   <Icon className="h-7 w-7 text-primary" strokeWidth={1.5} />
                   <span className="text-sm font-semibold">{Math.round(q.data.daily.temperature_2m_max[i] ?? 0)}°</span>
                   <span className="text-xs text-muted-foreground">{Math.round(q.data.daily.temperature_2m_min[i] ?? 0)}°</span>
@@ -107,20 +110,21 @@ export function ForecastWidget() {
 export function PrayerWidget() {
   const [s] = useSettings();
   const now = useClock();
-  const q = useQuery({ queryKey: ["prayer", s.lat, s.lon, s.method, now ? ymd(now) : ""], queryFn: () => fetchPrayerTimes(s.lat, s.lon, s.method), enabled: !!now, staleTime: 3600000 });
+  const prayerDay = now ? ymd(now, s.timeZone) : "";
+  const q = useQuery({ queryKey: ["prayer", s.lat, s.lon, s.method, s.timeZone, prayerDay], queryFn: () => fetchPrayerTimes(s.lat, s.lon, s.method, prayerDay), enabled: !!prayerDay, staleTime: 3600000 });
   let current: PrayerName | null = null, next: PrayerName = PRAYERS[0], diff = 0;
   if (q.data && now) {
-    for (const p of PRAYERS) if (toDate(q.data[p], now) <= now) current = p;
-    const up = PRAYERS.find((p) => toDate(q.data[p], now) > now);
+    for (const p of PRAYERS) if (toDate(q.data[p], now, s.timeZone) <= now) current = p;
+    const up = PRAYERS.find((p) => toDate(q.data[p], now, s.timeZone) > now);
     if (!current) current = "Isha";
     next = up ?? "Fajr";
-    const nd = toDate(q.data[next], now); if (!up) nd.setDate(nd.getDate() + 1);
+    const nd = toDate(q.data[next], now, s.timeZone, up ? 0 : 1);
     diff = Math.max(0, Math.floor((nd.getTime() - now.getTime()) / 1000));
   }
   const fmt = (n: number) => String(n).padStart(2, "0");
-  const win = q.data && now ? getPrayerWindow(q.data, now) : null;
+  const win = q.data && now ? getPrayerWindow(q.data, now, s.timeZone) : null;
   if (q.data && now) current = win?.name ?? null;
-  const gap = q.data && now ? getPrayerGap(q.data, now) : null;
+  const gap = q.data && now ? getPrayerGap(q.data, now, s.timeZone) : null;
   const rem = win ? `${Math.floor(win.remaining / 3600)}h ${Math.floor((win.remaining % 3600) / 60)}m` : "";
   return (
     <Card title="Prayer Times" icon={<Moon className="h-3.5 w-3.5" />} className="prayer-widget">
@@ -162,8 +166,9 @@ export function PrayerWidget() {
 
 export function TodayTasksWidget() {
   const [tasks, setTasks] = useTasks();
+  const [settings] = useSettings();
   const now = useClock();
-  const today = now ? ymd(now) : "";
+  const today = now ? ymd(now, settings.timeZone) : "";
   const list = tasks.filter((t) => t.priority === "High" || (t.due && t.due <= today)).slice(0, 6);
   return (
     <Card title="Today's Focus">

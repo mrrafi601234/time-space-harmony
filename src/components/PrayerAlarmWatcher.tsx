@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { playFor } from "@/lib/audio";
 import { useSettings, ymd } from "@/lib/store";
+import { getZonedParts } from "@/lib/timezone";
 import { fetchPrayerTimes, type PrayerName, PRAYERS } from "@/services/prayerService";
 
 export function PrayerAlarmWatcher() {
   const [s] = useSettings();
   const [day, setDay] = useState("");
-  useEffect(() => { setDay(ymd(new Date())); }, []);
-  const q = useQuery({ queryKey: ["prayer", s.lat, s.lon, s.method, day], queryFn: () => fetchPrayerTimes(s.lat, s.lon, s.method), enabled: !!day, staleTime: 3600000 });
+  useEffect(() => { setDay(ymd(new Date(), s.timeZone)); }, [s.timeZone]);
+  const q = useQuery({ queryKey: ["prayer", s.lat, s.lon, s.method, s.timeZone, day], queryFn: () => fetchPrayerTimes(s.lat, s.lon, s.method, day), enabled: !!day, staleTime: 3600000 });
   const [active, setActive] = useState<{ name: PrayerName; silent: boolean } | null>(null);
   const fired = useRef("");
   const stop = useRef<(() => void) | null>(null);
@@ -17,11 +18,13 @@ export function PrayerAlarmWatcher() {
   useEffect(() => {
     const id = setInterval(() => {
       const n = new Date();
-      if (ymd(n) !== day) setDay(ymd(n));
+      const currentDay = ymd(n, s.timeZone);
+      if (currentDay !== day) setDay(currentDay);
       if (!q.data || s.prayerAlarm === false) return;
-      const hm = `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
+      const local = getZonedParts(n, s.timeZone);
+      const hm = `${String(local.hour).padStart(2, "0")}:${String(local.minute).padStart(2, "0")}`;
       const p = PRAYERS.find((x) => q.data[x] === hm);
-      const key = p ? p + hm + n.toDateString() : "";
+      const key = p ? p + hm + currentDay : "";
       if (p && fired.current !== key) {
         fired.current = key;
         stop.current?.();
@@ -33,7 +36,7 @@ export function PrayerAlarmWatcher() {
       }
     }, 1000);
     return () => clearInterval(id);
-  }, [q.data, day, s.prayerAlarm, s.prayerVolume]);
+  }, [q.data, day, s.prayerAlarm, s.prayerVolume, s.timeZone]);
 
   if (!active) return null;
   const dismiss = () => { stop.current?.(); stop.current = null; setActive(null); };

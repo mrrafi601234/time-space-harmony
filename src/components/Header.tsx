@@ -3,6 +3,7 @@ import { Maximize, MapPin, Minimize, Settings } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useClock } from "@/hooks/useClock";
 import { useSettings } from "@/lib/store";
+import { formatDateInTimeZone, formatTimeInTimeZone } from "@/lib/timezone";
 
 export function Header() {
   const now = useClock();
@@ -21,12 +22,12 @@ export function Header() {
         <MapPin className="h-4 w-4 shrink-0 text-primary" />
         <span className="truncate text-sm font-medium">{settings.city}</span>
         <span className="hidden truncate text-sm text-muted-foreground md:inline">
-          · {now?.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
+          · {now && formatDateInTimeZone(now, settings.timeZone, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
         </span>
       </div>
       <div className="flex items-center gap-2">
         <span className="font-mono text-sm tabular-nums text-gradient font-semibold">
-          {now?.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }) ?? "--:--:--"}
+          {now ? formatTimeInTimeZone(now, settings.timeZone, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }) : "--:--:--"}
         </span>
         <button onClick={toggle} className="btn btn-ghost !p-2" aria-label="Toggle full screen">
           {fs ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}

@@ -2,6 +2,7 @@ import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, Cl
 
 export interface WeatherData {
   utc_offset_seconds?: number;
+  timezone?: string;
   current: { temperature_2m: number; relative_humidity_2m: number; wind_speed_10m: number; weather_code: number };
   daily: { time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[]; sunrise?: string[]; sunset?: string[] };
 }

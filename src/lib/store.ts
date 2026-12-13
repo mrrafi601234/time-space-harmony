@@ -1,4 +1,5 @@
 import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { addCalendarDays, dateKeyInTimeZone } from "@/lib/timezone";
 
 export type WidgetKey = "clock" | "weather" | "forecast" | "prayer" | "tasks" | "classes";
 export interface Settings {
@@ -11,6 +12,8 @@ export interface Settings {
   prayerAlarm?: boolean;
   ambient?: boolean;
   backgroundMode?: "images" | "particles";
+  timeZone?: string;
+  locationMode?: "device" | "manual";
   widgets: Record<WidgetKey, boolean>;
 }
 export const DEFAULT_SETTINGS: Settings = {
@@ -20,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   unit: "F",
   method: 2,
   backgroundMode: "images",
+  locationMode: "device",
   widgets: { clock: true, weather: true, forecast: true, prayer: true, tasks: true, classes: true },
 };
 export const useSettings = () => useLocalStorage<Settings>("settings", DEFAULT_SETTINGS);
@@ -49,13 +53,14 @@ const NO_ALARMS: Alarm[] = [];
 export const useAlarms = () => useLocalStorage<Alarm[]>("alarms", NO_ALARMS);
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
-export const ymd = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-export const daysUntil = (date: string) => {
+export const ymd = (d: Date, timeZone?: string) => {
+  if (timeZone) return dateKeyInTimeZone(d, timeZone);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+export const daysUntil = (date: string, today = new Date(), timeZone?: string) => {
   const [y = 0, m = 1, d = 1] = date.split("-").map(Number);
-  const t = new Date(y, m - 1, d).getTime();
-  const n = new Date(); n.setHours(0, 0, 0, 0);
-  return Math.round((t - n.getTime()) / 86400000);
+  const [todayYear = 0, todayMonth = 1, todayDay = 1] = ymd(today, timeZone).split("-").map(Number);
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(todayYear, todayMonth - 1, todayDay)) / 86400000);
 };
 
 export interface ClassItem { id: string; subject: string; instructor: string; room: string; days: number[]; start: string; end: string }
@@ -67,11 +72,11 @@ const NO_POMO: Record<string, number> = {};
 export const usePomoLog = () => useLocalStorage<Record<string, number>>("pomoLog", NO_POMO);
 
 /** Consecutive days with activity, ending today (or yesterday if today has none yet). */
-export function streak(days: Iterable<string>, today = new Date()) {
+export function streak(days: Iterable<string>, today = new Date(), timeZone?: string) {
   const set = new Set(days);
-  const d = new Date(today);
-  if (!set.has(ymd(d))) d.setDate(d.getDate() - 1);
+  let date = ymd(today, timeZone);
+  if (!set.has(date)) date = addCalendarDays(date, -1);
   let n = 0;
-  while (set.has(ymd(d))) { n++; d.setDate(d.getDate() - 1); }
+  while (set.has(date)) { n++; date = addCalendarDays(date, -1); }
   return n;
 }

@@ -14,3 +14,4 @@
 - Bundle the weather photo set as local assets and preload each next image before crossfading, so background transitions never expose a missing image.
 - Keep dashboard time tools deadline-based, with persisted transition state in the shared LocalStorage namespace and browser-safe pure timing helpers; this prevents background-tab tick drift and preserves running tools across navigation.
 - Scope distance-viewing typography and contrast to the dashboard widgets so secondary pages and Quick Links retain their established hierarchy.
+- Resolve the visitor's location through browser geolocation and use the weather service's IANA time zone for location-aware wall-clock and prayer calculations; retain explicit manual location choices so daylight-saving changes stay correct without overriding user intent.
