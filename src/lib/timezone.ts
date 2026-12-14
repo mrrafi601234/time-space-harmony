@@ -10,9 +10,19 @@ export interface ZonedDateParts {
 
 const WEEKDAYS: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
+function safeTimeZone(timeZone?: string): string | undefined {
+  if (!timeZone) return undefined;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone }).format(0);
+    return timeZone;
+  } catch {
+    return undefined;
+  }
+}
+
 export function getZonedParts(date: Date, timeZone?: string): ZonedDateParts {
   const parts = new Intl.DateTimeFormat("en-US", {
-    ...(timeZone ? { timeZone } : {}),
+    ...(safeTimeZone(timeZone) ? { timeZone: safeTimeZone(timeZone) } : {}),
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -63,9 +73,11 @@ export function dateAtInTimeZone(dateKey: string, hhmm: string, timeZone?: strin
 }
 
 export function formatDateInTimeZone(date: Date, timeZone: string | undefined, options: Intl.DateTimeFormatOptions): string {
-  return date.toLocaleDateString(undefined, { ...options, ...(timeZone ? { timeZone } : {}) });
+  const zone = safeTimeZone(timeZone);
+  return date.toLocaleDateString(undefined, { ...options, ...(zone ? { timeZone: zone } : {}) });
 }
 
 export function formatTimeInTimeZone(date: Date, timeZone: string | undefined, options: Intl.DateTimeFormatOptions): string {
-  return date.toLocaleTimeString(undefined, { ...options, ...(timeZone ? { timeZone } : {}) });
+  const zone = safeTimeZone(timeZone);
+  return date.toLocaleTimeString(undefined, { ...options, ...(zone ? { timeZone: zone } : {}) });
 }

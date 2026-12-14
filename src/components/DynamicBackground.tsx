@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useClock } from "@/hooks/useClock";
 import { backgroundScene, solarMinute } from "@/lib/background-scene";
+import { dateKeyInTimeZone, getZonedParts } from "@/lib/timezone";
 import type { WeatherData } from "@/services/weatherService";
 import day from "@/assets/background-day.jpg";
 import night from "@/assets/background-night.jpg";
@@ -16,9 +17,9 @@ const photos = { day, night, sunrise, sunset, rain, snow, fog, clouds, storm };
 
 export function DynamicBackground({ weather }: { weather: WeatherData | undefined }) {
   const now = useClock();
-  const local = now && weather?.utc_offset_seconds !== undefined ? new Date(now.getTime() + weather.utc_offset_seconds * 1000) : null;
-  const minute = local ? local.getUTCHours() * 60 + local.getUTCMinutes() : now ? now.getHours() * 60 + now.getMinutes() : 720;
-  const date = local ? local.toISOString().slice(0, 10) : "";
+  const local = now && weather?.timezone ? getZonedParts(now, weather.timezone) : null;
+  const minute = local ? local.hour * 60 + local.minute : now ? now.getHours() * 60 + now.getMinutes() : 720;
+  const date = now ? dateKeyInTimeZone(now, weather?.timezone) : "";
   const dateIndex = Math.max(0, weather?.daily.time.indexOf(date) ?? 0);
   const scene = backgroundScene(weather?.current.weather_code, minute, solarMinute(weather?.daily.sunrise?.[dateIndex], 360), solarMinute(weather?.daily.sunset?.[dateIndex], 1080));
   const source = photos[scene];

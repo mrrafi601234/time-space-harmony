@@ -16,6 +16,7 @@ import { AlarmWatcher } from "@/components/AlarmWatcher";
 import { PrayerAlarmWatcher } from "@/components/PrayerAlarmWatcher";
 import { AmbientBackground, TaskCelebration } from "@/components/Ambient";
 import { Header } from "@/components/Header";
+import { LocationSync } from "@/components/LocationSync";
 import { BottomNav, Sidebar } from "@/components/Nav";
 
 function NotFoundComponent() {
@@ -126,6 +127,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <LocationSync />
       <AmbientBackground />
       <Sidebar />
       <div className="relative z-10 min-h-screen px-3 pb-24 sm:px-6 lg:ml-64 lg:pb-8">

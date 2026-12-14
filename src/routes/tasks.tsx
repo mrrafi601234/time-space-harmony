@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { PageTitle } from "@/components/Header";
 import { Card } from "@/components/Widgets";
 import { playSound } from "@/lib/audio";
-import { type Category, type Priority, uid, streak, useHabits, useNotes, usePomoLog, useTasks, ymd } from "@/lib/store";
+import { type Category, type Priority, uid, streak, useHabits, useNotes, usePomoLog, useSettings, useTasks, ymd } from "@/lib/store";
 
 export const Route = createFileRoute("/tasks")({
   head: () => ({
@@ -24,6 +24,7 @@ const PRI_STYLE: Record<Priority, string> = { High: "text-destructive", Medium: 
 
 function TodoList() {
   const [tasks, setTasks] = useTasks();
+  const [settings] = useSettings();
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<Category>("Work");
   const [priority, setPriority] = useState<Priority>("Medium");
@@ -80,8 +81,9 @@ function Pomodoro() {
   const [left, setLeft] = useState(MODES.Work * 60);
   const [running, setRunning] = useState(false);
   const [log, setLog] = usePomoLog();
-  const sessions = log[ymd(new Date())] ?? 0;
-  const pStreak = streak(Object.keys(log).filter((k) => (log[k] ?? 0) > 0));
+  const [settings] = useSettings();
+  const sessions = log[ymd(new Date(), settings.timeZone)] ?? 0;
+  const pStreak = streak(Object.keys(log).filter((k) => (log[k] ?? 0) > 0), new Date(), settings.timeZone);
   useEffect(() => {
     if (!running) return;
     const id = setInterval(() => setLeft((l) => l - 1), 1000);
@@ -91,7 +93,7 @@ function Pomodoro() {
     if (left > 0) return;
     playSound("bell");
     setRunning(false);
-    if (mode === "Work") setLog((p) => { const k = ymd(new Date()); return { ...p, [k]: (p[k] ?? 0) + 1 }; });
+    if (mode === "Work") setLog((p) => { const k = ymd(new Date(), settings.timeZone); return { ...p, [k]: (p[k] ?? 0) + 1 }; });
     setLeft(MODES[mode] * 60);
   }, [left, mode, setLog]);
   const pick = (m: Mode) => { setMode(m); setRunning(false); setLeft(MODES[m] * 60); };
@@ -141,11 +143,15 @@ function Notes() {
 
 function Habits() {
   const [habits, setHabits] = useHabits();
+  const [settings] = useSettings();
   const [name, setName] = useState("");
   const week = useMemo(() => {
-    const d = new Date(); d.setDate(d.getDate() - d.getDay());
-    return Array.from({ length: 7 }, (_, i) => { const x = new Date(d); x.setDate(d.getDate() + i); return x; });
-  }, []);
+    const today = ymd(new Date(), settings.timeZone);
+    const [year = 0, month = 1, day = 1] = today.split("-").map(Number);
+    const d = new Date(Date.UTC(year, month - 1, day));
+    d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+    return Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + i)));
+  }, [settings.timeZone]);
   const toggle = (id: string, day: string) => setHabits((p) => p.map((h) => h.id !== id ? h : { ...h, checks: h.checks.includes(day) ? h.checks.filter((c) => c !== day) : [...h.checks, day] }));
   return (
     <Card title="Habit Tracker">
@@ -155,12 +161,12 @@ function Habits() {
       </form>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr><th />{week.map((d) => <th key={d.toISOString()} className="pb-2 text-xs font-normal text-muted-foreground">{d.toLocaleDateString(undefined, { weekday: "narrow" })}</th>)}<th /></tr></thead>
+          <thead><tr><th />{week.map((d) => <th key={d.toISOString()} className="pb-2 text-xs font-normal text-muted-foreground">{d.toLocaleDateString(undefined, { weekday: "narrow", timeZone: "UTC" })}</th>)}<th /></tr></thead>
           <tbody>
             {habits.map((h) => (
               <tr key={h.id}>
                 <td className="max-w-28 truncate py-1 pr-2">{h.name} <span className="text-xs text-warning">🔥{streak(h.checks)}</span></td>
-                {week.map((d) => { const k = ymd(d); const on = h.checks.includes(k); return (
+                {week.map((d) => { const k = ymd(d, "UTC"); const on = h.checks.includes(k); return (
                   <td key={k} className="p-0.5 text-center">
                     <button onClick={() => toggle(h.id, k)} className={`h-7 w-7 rounded-lg border transition ${on ? "check-pop border-success bg-success/80 shadow-glow-success" : "border-border bg-muted/40 hover:border-primary"}`} aria-label={`${h.name} ${k}`} />
                   </td>); })}

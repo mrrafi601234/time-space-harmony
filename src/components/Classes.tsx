@@ -2,24 +2,26 @@ import { GraduationCap, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Card } from "@/components/Widgets";
 import { useClock } from "@/hooks/useClock";
-import { type ClassItem, uid, useClasses } from "@/lib/store";
+import { type ClassItem, uid, useClasses, useSettings } from "@/lib/store";
+import { getZonedParts } from "@/lib/timezone";
 import { to12h, toDate } from "@/services/prayerService";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function ClassScheduleWidget() {
   const [classes] = useClasses();
+  const [settings] = useSettings();
   const now = useClock();
   if (!now) return <Card title="Today's Class Schedule"><div className="h-16 animate-pulse rounded-lg bg-muted" /></Card>;
-  const today = classes.filter((c) => c.days.includes(now.getDay())).sort((a, b) => a.start.localeCompare(b.start));
-  const left = today.filter((c) => toDate(c.end, now) > now);
+  const today = classes.filter((c) => c.days.includes(getZonedParts(now, settings.timeZone).weekday)).sort((a, b) => a.start.localeCompare(b.start));
+  const left = today.filter((c) => toDate(c.end, now, settings.timeZone) > now);
   return (
     <Card title="Today's Class Schedule" icon={<GraduationCap className="h-3.5 w-3.5" />}>
       {today.length === 0 ? <p className="text-sm text-muted-foreground">No classes scheduled today. Add them in Settings.</p>
         : left.length === 0 ? <p className="text-sm text-success">No more classes today!</p> : (
           <ul className="space-y-2">
             {left.map((c) => {
-              const s = toDate(c.start, now), e = toDate(c.end, now);
+              const s = toDate(c.start, now, settings.timeZone), e = toDate(c.end, now, settings.timeZone);
               const live = now >= s && now < e;
               const pct = live ? ((now.getTime() - s.getTime()) / (e.getTime() - s.getTime())) * 100 : 0;
               const mins = Math.ceil((e.getTime() - now.getTime()) / 60000);

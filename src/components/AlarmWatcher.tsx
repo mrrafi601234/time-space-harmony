@@ -1,10 +1,12 @@
 import { AlarmClock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { loopSound } from "@/lib/audio";
-import { type Alarm, useAlarms } from "@/lib/store";
+import { type Alarm, useAlarms, useSettings } from "@/lib/store";
+import { addCalendarDays, dateKeyInTimeZone, getZonedParts } from "@/lib/timezone";
 
 export function AlarmWatcher() {
   const [alarms, setAlarms] = useAlarms();
+  const [settings] = useSettings();
   const [ringing, setRinging] = useState<Alarm | null>(null);
   const fired = useRef<string>("");
   const stop = useRef<(() => void) | null>(null);
@@ -12,9 +14,10 @@ export function AlarmWatcher() {
   useEffect(() => {
     const id = setInterval(() => {
       const n = new Date();
-      const hm = `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
-      const a = alarms.find((x) => x.enabled && x.time === hm && (x.days.length === 0 || x.days.includes(n.getDay())));
-      const key = a ? a.id + hm + n.toDateString() : "";
+      const local = getZonedParts(n, settings.timeZone);
+      const hm = `${String(local.hour).padStart(2, "0")}:${String(local.minute).padStart(2, "0")}`;
+      const a = alarms.find((x) => x.enabled && x.time === hm && (x.days.length === 0 || x.days.includes(local.weekday)));
+      const key = a ? a.id + hm + dateKeyInTimeZone(n, settings.timeZone) : "";
       if (a && fired.current !== key) {
         fired.current = key;
         setRinging(a);
@@ -25,13 +28,14 @@ export function AlarmWatcher() {
       }
     }, 1000);
     return () => clearInterval(id);
-  }, [alarms, setAlarms]);
+  }, [alarms, setAlarms, settings.timeZone]);
 
   const dismiss = () => { stop.current?.(); stop.current = null; setRinging(null); };
   const snooze = () => {
     if (!ringing) return;
     const d = new Date(Date.now() + 5 * 60000);
-    const time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    const local = getZonedParts(d, settings.timeZone);
+    const time = `${String(local.hour).padStart(2, "0")}:${String(local.minute).padStart(2, "0")}`;
     setAlarms((p) => [...p, { ...ringing, id: Math.random().toString(36).slice(2), time, days: [], enabled: true, label: `${ringing.label || "Alarm"} (snoozed)` }]);
     dismiss();
   };

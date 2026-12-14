@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useSettings, useTasks, ymd } from "@/lib/store";
 import { fetchWeather } from "@/services/weatherService";
 import { DynamicBackground } from "@/components/DynamicBackground";
+import { getZonedParts } from "@/lib/timezone";
 
 type Mode = "rain" | "night" | "day";
 const RAIN = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99]);
@@ -22,7 +23,7 @@ export function AmbientBackground() {
     if (!cv || !on || !particles || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const ctx = cv.getContext("2d");
     if (!ctx) return;
-    const h = new Date().getHours();
+    const h = getZonedParts(new Date(), q.data?.timezone).hour;
     const mode: Mode = code !== undefined && RAIN.has(code) ? "rain" : h < 6 || h >= 19 ? "night" : "day";
     const css = getComputedStyle(document.documentElement);
     const col = { primary: css.getPropertyValue("--primary").trim(), violet: css.getPropertyValue("--violet").trim(), warning: css.getPropertyValue("--warning").trim(), fg: css.getPropertyValue("--foreground").trim() };
@@ -54,7 +55,7 @@ export function AmbientBackground() {
     };
     draw();
     return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", resize); };
-  }, [code, on, particles]);
+  }, [code, on, particles, q.data?.timezone]);
 
   if (!on) return null;
   if (!particles) return <DynamicBackground weather={q.data} />;

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Download, Search, Trash2, Upload } from "lucide-react";
+import { Download, LocateFixed, Search, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { playFor } from "@/lib/audio";
 import { PageTitle } from "@/components/Header";
@@ -10,6 +10,7 @@ import { useSettings, type WidgetKey } from "@/lib/store";
 import { METHODS } from "@/services/prayerService";
 import { type GeoResult, searchCity } from "@/services/weatherService";
 import { Button } from "@/components/ui/button";
+import { getDeviceCoordinates, replaceLocation } from "@/lib/location";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -39,6 +40,8 @@ function SettingsPage() {
   const [lat, setLat] = useState(""); const [lon, setLon] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState("");
+  const [locationMessage, setLocationMessage] = useState("");
+  const [locating, setLocating] = useState(false);
   const stopTest = useRef<(() => void) | null>(null);
 
   const search = async (e: React.FormEvent) => {
@@ -46,6 +49,23 @@ function SettingsPage() {
     setBusy(true); setErr("");
     try { const r = await searchCity(q); setResults(r); if (!r.length) setErr("No matches."); } catch { setErr("Search failed."); }
     setBusy(false);
+  };
+  const useMyLocation = async () => {
+    setLocating(true); setLocationMessage("");
+    try {
+      const location = await getDeviceCoordinates();
+      setS((current) => replaceLocation(current, {
+        city: "Current location",
+        lat: location.latitude,
+        lon: location.longitude,
+        locationMode: "device",
+      }));
+      setLocationMessage("Location updated. Local time zone and weather are refreshing.");
+    } catch {
+      setLocationMessage("Location access is unavailable. Allow location access in your browser and try again.");
+    } finally {
+      setLocating(false);
+    }
   };
   const exportData = () => {
     const data: Record<string, unknown> = {};
@@ -78,6 +98,9 @@ function SettingsPage() {
       <div className="grid gap-5 lg:grid-cols-2">
         <Card title="Location">
           <p className="mb-3 text-sm">Current: <span className="font-semibold">{s.city}</span> <span className="text-muted-foreground">({s.lat.toFixed(3)}, {s.lon.toFixed(3)})</span></p>
+          {s.timeZone && <p className="mb-3 text-xs text-muted-foreground">Local time zone: {s.timeZone}{s.locationMode === "device" ? " · detected from this device" : " · matched to this location"}</p>}
+          <Button type="button" variant="outline" className="mb-3" disabled={locating} onClick={useMyLocation}><LocateFixed className="h-4 w-4" />{locating ? "Finding location…" : "Use my location"}</Button>
+          {locationMessage && <p role="status" className="mb-3 text-xs text-muted-foreground">{locationMessage}</p>}
           <form onSubmit={search} className="flex gap-2">
             <input className="field flex-1" placeholder="Search a city…" value={q} onChange={(e) => setQ(e.target.value)} />
             <button className="btn btn-primary" disabled={busy}><Search className="h-4 w-4" />Search</button>
@@ -86,14 +109,14 @@ function SettingsPage() {
           <ul className="mt-2 space-y-1">
             {results.map((r) => (
               <li key={`${r.latitude}${r.longitude}`}>
-                <button className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-accent" onClick={() => { setS({ ...s, city: [r.name, r.admin1, r.country].filter(Boolean).join(", "), lat: r.latitude, lon: r.longitude }); setResults([]); setQ(""); }}>
+                <button className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-accent" onClick={() => { setS(replaceLocation(s, { city: [r.name, r.admin1, r.country].filter(Boolean).join(", "), lat: r.latitude, lon: r.longitude, locationMode: "manual" })); setResults([]); setQ(""); }}>
                   {r.name}<span className="text-muted-foreground">{r.admin1 && `, ${r.admin1}`}{r.country && `, ${r.country}`}</span>
                 </button>
               </li>
             ))}
           </ul>
           <p className="mt-4 mb-2 text-xs text-muted-foreground">Or enter coordinates</p>
-          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const la = parseFloat(lat), lo = parseFloat(lon); if (Math.abs(la) <= 90 && Math.abs(lo) <= 180) { setS({ ...s, lat: la, lon: lo, city: `${la.toFixed(2)}, ${lo.toFixed(2)}` }); setLat(""); setLon(""); } }}>
+          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const la = parseFloat(lat), lo = parseFloat(lon); if (Number.isFinite(la) && Number.isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180) { setS(replaceLocation(s, { lat: la, lon: lo, city: `${la.toFixed(2)}, ${lo.toFixed(2)}`, locationMode: "manual" })); setLat(""); setLon(""); } }}>
             <input className="field w-full" placeholder="Latitude" inputMode="decimal" value={lat} onChange={(e) => setLat(e.target.value)} />
             <input className="field w-full" placeholder="Longitude" inputMode="decimal" value={lon} onChange={(e) => setLon(e.target.value)} />
             <button className="btn btn-ghost">Set</button>
