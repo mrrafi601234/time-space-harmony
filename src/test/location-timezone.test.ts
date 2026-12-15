@@ -21,7 +21,15 @@ describe("location time zones", () => {
 
   it("auto-detects the starter location but respects saved manual locations", () => {
     expect(shouldAutoDetectLocation(DEFAULT_SETTINGS)).toBe(true);
-    expect(shouldAutoDetectLocation({ ...DEFAULT_SETTINGS, city: "London", lat: 51.5072, lon: -0.1276, locationMode: "manual" })).toBe(false);
-    expect(shouldAutoDetectLocation({ ...DEFAULT_SETTINGS, lat: 51.5072, lon: -0.1276 })).toBe(false);
+    expect(shouldAutoDetectLocation({ lat: 51.5072, lon: -0.1276, locationMode: "manual" })).toBe(false);
+    expect(shouldAutoDetectLocation({ lat: 51.5072, lon: -0.1276 })).toBe(false);
+  });
+
+  it("keeps prayer boundaries tied to local wall time after the spring clock change", async () => {
+    const { getPrayerWindow } = await import("@/services/prayerService");
+    const times = { Fajr: "05:30", Sunrise: "07:00", Dhuhr: "12:00", Asr: "15:00", Maghrib: "18:00", Isha: "20:00" };
+    const window = getPrayerWindow(times, new Date("2026-03-08T16:30:00Z"), "America/New_York");
+    expect(window?.name).toBe("Dhuhr");
+    expect(window?.start.toISOString()).toBe("2026-03-08T16:00:00.000Z");
   });
 });

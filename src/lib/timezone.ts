@@ -21,8 +21,9 @@ function safeTimeZone(timeZone?: string): string | undefined {
 }
 
 export function getZonedParts(date: Date, timeZone?: string): ZonedDateParts {
+  const zone = safeTimeZone(timeZone);
   const parts = new Intl.DateTimeFormat("en-US", {
-    ...(safeTimeZone(timeZone) ? { timeZone: safeTimeZone(timeZone) } : {}),
+    ...(zone ? { timeZone: zone } : {}),
     year: "numeric",
     month: "2-digit",
     day: "2-digit",

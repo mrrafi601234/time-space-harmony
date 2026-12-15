@@ -37,7 +37,7 @@ export function LocationSync() {
     setSettings((current) => ({
       ...current,
       timeZone,
-      ...(current.locationMode === "device" && (current.city === "Current location" || current.city === "My location") && place ? { city: place } : {}),
+      ...(current.locationMode === "device" && (current.city === "Current location" || current.city === "My location") && place ? { city: "Current location" } : {}),
     }));
   }, [weather.data?.timezone, settings.timeZone, settings.locationMode, settings.city, setSettings]);
 

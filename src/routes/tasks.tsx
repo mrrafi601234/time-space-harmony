@@ -24,7 +24,6 @@ const PRI_STYLE: Record<Priority, string> = { High: "text-destructive", Medium: 
 
 function TodoList() {
   const [tasks, setTasks] = useTasks();
-  const [settings] = useSettings();
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<Category>("Work");
   const [priority, setPriority] = useState<Priority>("Medium");
