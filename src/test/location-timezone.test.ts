@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "@/lib/store";
-import { shouldAutoDetectLocation } from "@/lib/location";
+import { replaceLocation, shouldAutoDetectLocation } from "@/lib/location";
 import { dateAtInTimeZone, dateKeyInTimeZone, formatTimeInTimeZone } from "@/lib/timezone";
 
 describe("location time zones", () => {
@@ -23,6 +23,18 @@ describe("location time zones", () => {
     expect(shouldAutoDetectLocation(DEFAULT_SETTINGS)).toBe(true);
     expect(shouldAutoDetectLocation({ lat: 51.5072, lon: -0.1276, locationMode: "manual" })).toBe(false);
     expect(shouldAutoDetectLocation({ lat: 51.5072, lon: -0.1276 })).toBe(false);
+  });
+
+  it("clears the old time zone when switching locations but preserves manual choices", () => {
+    const updated = replaceLocation({ ...DEFAULT_SETTINGS, timeZone: "America/New_York" }, {
+      city: "London",
+      lat: 51.5072,
+      lon: -0.1276,
+      locationMode: "manual",
+    });
+    expect(updated.city).toBe("London");
+    expect(updated.timeZone).toBeUndefined();
+    expect(shouldAutoDetectLocation(updated)).toBe(false);
   });
 
   it("keeps prayer boundaries tied to local wall time after the spring clock change", async () => {
